@@ -1,0 +1,157 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: uid
+// Fields:
+//   - uid: string (required)
+//   - email: string (required, email format)
+//   - role: string (required, 'student' or 'admin')
+//   - displayName: string (optional)
+//   - photoURL: string (optional)
+//   - createdAt: timestamp (required)
+//
+// Collection: topics
+// Document ID: auto-generated
+// Fields:
+//   - name: string (required)
+//   - description: string (optional)
+//   - createdBy: string (required, admin uid)
+//   - createdAt: timestamp (required)
+//
+// Collection: topics/{topicId}/questions
+// Document ID: auto-generated
+// Fields:
+//   - topicId: string (required)
+//   - text: string (required)
+//   - options: list (required, 4 strings)
+//   - correctOptionIndex: int (required, 0-3)
+//   - explanation: string (optional)
+//   - difficulty: string (optional, 'easy', 'medium', 'hard')
+//   - createdAt: timestamp (required)
+//
+// Collection: quizSessions
+// Document ID: auto-generated
+// Fields:
+//   - studentId: string (required, student uid)
+//   - topicId: string (required)
+//   - score: int (required)
+//   - totalQuestions: int (required)
+//   - correctAnswers: int (required)
+//   - incorrectAnswers: int (required)
+//   - timestamp: timestamp (required)
+//   - answers: list (required, objects with questionId, selectedOption, isCorrect)
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && 
+        (request.auth.token.email == "kushalparakh@gmail.com" ||
+         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'));
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role']) &&
+             data.role in ['student', 'admin'] &&
+             data.email is string &&
+             data.uid == request.auth.uid;
+    }
+
+    function isPremiumUpdate() {
+      // Only admins can change isPremium or role
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isPremium', 'role', 'subscriptionExpiresAt']) || isAdmin();
+    }
+
+    function isValidTopic(data) {
+      return data.keys().hasAll(['name', 'category', 'chapterName', 'createdBy', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 500 &&
+             data.category is string &&
+             data.chapterName is string;
+    }
+
+    function isValidPaymentRequest(data) {
+      return data.keys().hasAll(['userId', 'userEmail', 'method', 'amount', 'status', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.status == 'pending' &&
+             data.amount == 499;
+    }
+
+    function isValidQuestion(data) {
+      return data.keys().hasAll(['topicId', 'text', 'options', 'correctOptionIndex']) &&
+             data.text is string && data.text.size() > 0 && data.text.size() < 5000 &&
+             data.options is list && data.options.size() == 4 &&
+             data.correctOptionIndex is int && data.correctOptionIndex >= 0 && data.correctOptionIndex <= 3;
+    }
+
+    function isValidQuizSession(data) {
+      return data.keys().hasAll(['studentId', 'topicId', 'score', 'totalQuestions', 'correctAnswers', 'incorrectAnswers', 'timestamp']) &&
+             data.studentId == request.auth.uid &&
+             data.score is int &&
+             data.totalQuestions is int &&
+             data.correctAnswers is int &&
+             data.incorrectAnswers is int;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && (!('isPremium' in request.resource.data) || request.resource.data.isPremium == false);
+      allow update: if isAuthenticated() && (isOwner(userId) || isAdmin()) && isValidUser(request.resource.data) && isPremiumUpdate();
+    }
+
+    match /paymentRequests/{requestId} {
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      allow create: if isAuthenticated() && isValidPaymentRequest(request.resource.data);
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /topics/{topicId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() && isValidTopic(request.resource.data);
+      allow update: if isAdmin() && isValidTopic(request.resource.data);
+      allow delete: if isAdmin();
+
+      match /questions/{questionId} {
+        allow read: if isAuthenticated();
+        allow create: if isAdmin() && isValidQuestion(request.resource.data);
+        allow update: if isAdmin() && isValidQuestion(request.resource.data);
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /quizSessions/{sessionId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.studentId || isAdmin());
+      allow create: if isAuthenticated() && isValidQuizSession(request.resource.data);
+      allow update: if false; // Sessions are immutable
+      allow delete: if isAdmin();
+    }
+    match /adminActions/{actionId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+  }
+}
