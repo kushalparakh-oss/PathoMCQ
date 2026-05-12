@@ -7,6 +7,8 @@ import Quiz from './pages/Quiz';
 import Performance from './pages/Performance';
 import AdminTopics from './pages/AdminTopics';
 import AdminQuestions from './pages/AdminQuestions';
+import AdminUsers from './pages/AdminUsers';
+import PendingVerification from './pages/PendingVerification';
 import { useAuth } from './hooks/useAuth';
 
 function ProtectedRoute({ children, role }: { children: React.ReactNode, role?: 'student' | 'admin' }) {
@@ -14,6 +16,13 @@ function ProtectedRoute({ children, role }: { children: React.ReactNode, role?: 
 
   if (loading) return null;
   if (!user) return <Navigate to="/login" />;
+  
+  // Verification check: Only students need to be verified to access protected routes
+  // Admins are assumed verified or handle their own check
+  if (profile?.role === 'student' && !profile?.isVerified) {
+    return <Navigate to="/pending-verification" />;
+  }
+
   if (role && profile?.role !== role) return <Navigate to="/dashboard" />;
 
   return <>{children}</>;
@@ -24,6 +33,7 @@ export default function App() {
     <Router>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/pending-verification" element={<PendingVerification />} />
         
         <Route path="/" element={
           <ProtectedRoute>
@@ -69,6 +79,14 @@ export default function App() {
           <ProtectedRoute role="admin">
             <Layout>
               <AdminQuestions />
+            </Layout>
+          </ProtectedRoute>
+        } />
+
+        <Route path="/admin/users" element={
+          <ProtectedRoute role="admin">
+            <Layout>
+              <AdminUsers />
             </Layout>
           </ProtectedRoute>
         } />

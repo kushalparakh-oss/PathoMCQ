@@ -2,7 +2,7 @@
   "entities": {
     "User": {
       "title": "User",
-      "description": "User profile information and role",
+      "description": "User profile information and registration details",
       "type": "object",
       "properties": {
         "uid": { "type": "string" },
@@ -10,9 +10,15 @@
         "role": { "type": "string", "enum": ["student", "admin"] },
         "displayName": { "type": "string" },
         "photoURL": { "type": "string" },
+        "isPremium": { "type": "boolean" },
+        "mobileNo": { "type": "string" },
+        "collegeName": { "type": "string" },
+        "place": { "type": "string" },
+        "state": { "type": "string" },
+        "isVerified": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["uid", "email", "role"]
+      "required": ["uid", "email", "role", "isVerified"]
     },
     "Topic": {
       "title": "Topic",

@@ -30,6 +30,8 @@ export default function AdminQuestions() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [isBulkAdding, setIsBulkAdding] = useState(false);
+  const [isBulkGeneratingOpen, setIsBulkGeneratingOpen] = useState(false);
+  const [generateCount, setGenerateCount] = useState(10);
   const [bulkText, setBulkText] = useState('');
   const [lastAction, setLastAction] = useState<AdminAction | null>(null);
   const [showUndo, setShowUndo] = useState(false);
@@ -158,10 +160,8 @@ export default function AdminQuestions() {
     setIsGenerating(true);
     setError('');
     try {
-      const generated = await generateMCQs(topic.name, 3, 'medium', topic.description);
+      const generated = await generateMCQs(topic.name, 1, 'medium', topic.description);
       if (generated.length > 0) {
-        // For simplicity, we'll just pre-fill the form with the first generated question
-        // In a real app, we might show a list to choose from
         const q = generated[0];
         setNewQuestion({
           topicId: topicId || '',
@@ -178,6 +178,53 @@ export default function AdminQuestions() {
       }
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const handleBulkGenerateAI = async () => {
+    if (!topic || !topicId || !user) return;
+    setIsGenerating(true);
+    setError('');
+    setSuccess('');
+    setIsBulkGeneratingOpen(false);
+    
+    try {
+      // We'll generate in batches of 10 to be safer with token limits and timeouts
+      const batchSize = 10;
+      const totalToGenerate = generateCount;
+      const batches = Math.ceil(totalToGenerate / batchSize);
+      let totalAdded = 0;
+
+      for (let i = 0; i < batches; i++) {
+        const countForThisBatch = Math.min(batchSize, totalToGenerate - (i * batchSize));
+        const generated = await generateMCQs(topic.name, countForThisBatch, 'medium', topic.description);
+        
+        if (generated.length > 0) {
+          const batch = writeBatch(db);
+          generated.forEach(q => {
+            const newDocRef = doc(collection(db, 'topics', topicId, 'questions'));
+            batch.set(newDocRef, {
+              topicId,
+              text: q.text,
+              options: q.options,
+              correctOptionIndex: q.correctOptionIndex,
+              explanation: q.explanation,
+              difficulty: 'medium',
+              createdAt: new Date().toISOString()
+            });
+          });
+          await batch.commit();
+          totalAdded += generated.length;
+          setSuccess(`Generating... Added ${totalAdded}/${totalToGenerate} questions.`);
+        }
+      }
+      
+      setSuccess(`Successfully generated and added ${totalAdded} AI questions!`);
+      refreshQuestions();
+    } catch (err: any) {
+      setError(`Bulk AI generation failed: ${err.message}`);
     } finally {
       setIsGenerating(false);
     }
@@ -430,7 +477,7 @@ export default function AdminQuestions() {
   }
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-700 relative">
+    <div className="space-y-8 animate-in fade-in duration-700 relative bg-blue-50/50 p-4 md:p-8 rounded-[40px] border border-blue-100/50 shadow-sm">
       {/* Undo Notification */}
       {showUndo && lastAction && (
         <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[100] bg-slate-900 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-6 animate-in slide-in-from-bottom duration-300">
@@ -477,7 +524,7 @@ export default function AdminQuestions() {
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <label className="cursor-pointer inline-flex items-center gap-2 px-6 py-3 bg-secondary text-white font-bold rounded-xl hover:opacity-90 transition-all shadow-lg shadow-orange-100 disabled:opacity-70">
+          <label className="cursor-pointer inline-flex items-center gap-2 px-6 py-3 bg-emerald-600 text-white font-bold rounded-xl hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-100 disabled:opacity-70">
             <FileUp className="h-5 w-5" />
             {isImporting ? 'Importing...' : 'Import Excel'}
             <input
@@ -489,20 +536,28 @@ export default function AdminQuestions() {
             />
           </label>
           <button
-            onClick={handleGenerateAI}
+            onClick={() => setIsBulkGeneratingOpen(true)}
             disabled={isGenerating}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-accent text-white font-bold rounded-xl hover:opacity-90 transition-all shadow-lg shadow-purple-100 disabled:opacity-70"
+            className="inline-flex items-center gap-2 px-6 py-3 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700 transition-all shadow-lg shadow-rose-100 disabled:opacity-70"
           >
             {isGenerating ? (
               <div className="h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
             ) : (
               <Sparkles className="h-5 w-5" />
             )}
-            AI Generate
+            Bulk AI Generate
+          </button>
+          <button
+            onClick={handleGenerateAI}
+            disabled={isGenerating}
+            className="inline-flex items-center gap-2 px-4 py-3 bg-rose-50 text-rose-600 font-bold rounded-xl hover:bg-rose-100 transition-all shadow-sm disabled:opacity-70"
+            title="Generate 1 Question"
+          >
+            <Wand2 className="h-5 w-5" />
           </button>
           <button
             onClick={() => setIsBulkAdding(true)}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-midnight text-white font-bold rounded-xl hover:bg-slate-800 transition-all shadow-lg shadow-slate-100"
+            className="inline-flex items-center gap-2 px-6 py-3 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 transition-all shadow-lg shadow-slate-100"
           >
             <Edit3 className="h-5 w-5" />
             Bulk Add (Manual)
@@ -510,14 +565,14 @@ export default function AdminQuestions() {
           <button
             onClick={handleDeleteAllQuestions}
             disabled={questions.length === 0 || loading}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-red-50 text-red-600 font-bold rounded-xl hover:bg-red-100 transition-all shadow-sm disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-6 py-3 bg-rose-50 text-rose-600 font-bold rounded-xl hover:bg-rose-100 transition-all shadow-sm disabled:opacity-50"
           >
             <Trash2 className="h-5 w-5" />
             Delete All MCQs
           </button>
           <button
             onClick={() => setIsAdding(true)}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white font-bold rounded-xl hover:bg-primary-dark transition-all shadow-lg shadow-blue-100"
+            className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white font-bold rounded-xl hover:bg-primary-dark transition-all shadow-lg shadow-indigo-100"
           >
             <Plus className="h-5 w-5" />
             Add Question
@@ -527,7 +582,7 @@ export default function AdminQuestions() {
 
       {/* Messages */}
       {error && (
-        <div className="p-4 bg-red-50 border border-red-100 text-red-600 rounded-2xl flex items-center gap-3 font-medium">
+        <div className="p-4 bg-rose-50 border border-rose-100 text-rose-600 rounded-2xl flex items-center gap-3 font-medium">
           <AlertCircle className="h-5 w-5" /> {error}
         </div>
       )}
@@ -538,16 +593,64 @@ export default function AdminQuestions() {
       )}
 
       {/* Excel Info */}
-      <div className="p-4 bg-blue-50 border border-blue-100 text-primary rounded-2xl flex items-start gap-3 text-sm">
+      <div className="p-4 bg-indigo-50 border border-indigo-100 text-indigo-700 rounded-2xl flex items-start gap-3 text-sm">
         <Info className="h-5 w-5 shrink-0 mt-0.5" />
         <div>
           <p className="font-bold mb-1">Importing Questions:</p>
           <p className="mb-2">1. Question | 2. Option 1 | 3. Option 2 | 4. Option 3 | 5. Option 4 | 6. Explanation</p>
-          <p className="text-xs text-blue-500 italic">
+          <p className="text-xs text-indigo-500 italic">
             * To mark an answer as correct, prefix it with an asterisk (e.g., <span className="font-bold">*Correct Answer</span>) or use **Bold** in Manual Add.
           </p>
         </div>
       </div>
+
+      {/* Bulk AI Generate Modal */}
+      {isBulkGeneratingOpen && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl p-8 max-md w-full shadow-2xl animate-in zoom-in duration-300">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="bg-rose-100 p-3 rounded-2xl">
+                <Sparkles className="h-6 w-6 text-rose-600" />
+              </div>
+              <h2 className="text-2xl font-bold text-slate-900">Bulk AI Generation</h2>
+            </div>
+            
+            <div className="space-y-6">
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-2">How many questions to generate?</label>
+                <div className="flex items-center gap-4">
+                  <input
+                    type="range"
+                    min="5"
+                    max="100"
+                    step="5"
+                    value={generateCount}
+                    onChange={(e) => setGenerateCount(parseInt(e.target.value))}
+                    className="flex-1 accent-rose-600"
+                  />
+                  <span className="text-2xl font-black text-rose-600 w-12">{generateCount}</span>
+                </div>
+                <p className="text-xs text-slate-400 mt-2">Questions will be generated in batches to ensure quality.</p>
+              </div>
+
+              <div className="flex gap-4 pt-2">
+                <button
+                  onClick={() => setIsBulkGeneratingOpen(false)}
+                  className="flex-1 py-3 bg-slate-50 text-slate-600 rounded-xl font-bold hover:bg-slate-100 transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleBulkGenerateAI}
+                  className="flex-1 py-3 bg-rose-600 text-white rounded-xl font-bold hover:bg-rose-700 transition-all shadow-lg shadow-rose-100"
+                >
+                  Start Generation
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Bulk Add Manual Modal */}
       {isBulkAdding && (
@@ -812,57 +915,73 @@ export default function AdminQuestions() {
           questions.map((q, qIdx) => (
             <div
               key={q.id}
-              className="bg-white p-8 rounded-3xl border border-slate-200 hover:border-indigo-500 hover:shadow-md transition-all duration-300"
+              className="bg-white p-8 rounded-3xl border border-slate-200 hover:border-indigo-500 hover:shadow-xl hover:shadow-indigo-500/5 transition-all duration-300"
             >
               <div className="flex items-start justify-between mb-6">
                 <div className="flex items-center gap-3">
-                  <span className="h-8 w-8 bg-indigo-600 text-white rounded-lg flex items-center justify-center font-bold text-sm">
+                  <span className="h-10 w-10 bg-indigo-600 text-white rounded-xl flex items-center justify-center font-bold text-lg shadow-md shadow-indigo-100">
                     {questions.length - qIdx}
                   </span>
-                  <span className="text-xs font-bold text-slate-400 uppercase tracking-wider bg-slate-50 px-3 py-1 rounded-full">
-                    {q.difficulty || 'Medium'}
+                  <span className="text-xs font-bold text-indigo-500 uppercase tracking-widest bg-indigo-50 px-4 py-1.5 rounded-lg border border-indigo-100">
+                    {q.difficulty || 'Medium'} Difficulty
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => setIsEditing(q)}
-                    className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all"
+                    className="p-3 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all"
+                    title="Edit MCQ"
                   >
                     <Edit3 className="h-5 w-5" />
                   </button>
                   <button
                     onClick={() => handleDeleteQuestion(q.id)}
-                    className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all"
+                    className="p-3 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all"
+                    title="Delete MCQ"
                   >
                     <Trash2 className="h-5 w-5" />
                   </button>
                 </div>
               </div>
 
-              <h3 className="text-xl font-bold text-slate-900 mb-6 leading-relaxed">{q.text}</h3>
+              <h3 className="text-2xl font-bold text-slate-900 mb-8 leading-tight font-display">{q.text}</h3>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                {q.options.map((option, idx) => (
-                  <div
-                    key={idx}
-                    className={cn(
-                      "p-4 rounded-2xl border flex items-center justify-between",
-                      idx === q.correctOptionIndex 
-                        ? "border-emerald-500 bg-emerald-50 text-emerald-700 font-bold" 
-                        : "border-slate-100 text-slate-600"
-                    )}
-                  >
-                    <span className="text-sm">{option}</span>
-                    {idx === q.correctOptionIndex && <CheckCircle2 className="h-5 w-5" />}
-                  </div>
-                ))}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                {q.options.map((option, idx) => {
+                  const label = String.fromCharCode(65 + idx);
+                  const isCorrect = idx === q.correctOptionIndex;
+                  return (
+                    <div
+                      key={idx}
+                      className={cn(
+                        "p-5 rounded-2xl border-2 flex items-center gap-4 transition-all",
+                        isCorrect 
+                          ? "border-emerald-500 bg-emerald-50 text-emerald-900 font-bold ring-4 ring-emerald-500/5" 
+                          : "border-slate-100 bg-slate-50/50 text-slate-600"
+                      )}
+                    >
+                      <div className={cn(
+                        "w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold border-2",
+                        isCorrect 
+                          ? "bg-emerald-500 border-emerald-500 text-white" 
+                          : "bg-white border-slate-200 text-slate-400"
+                      )}>
+                        {label}
+                      </div>
+                      <span className="text-lg flex-grow">{option}</span>
+                      {isCorrect && <CheckCircle2 className="h-6 w-6 text-emerald-600" />}
+                    </div>
+                  );
+                })}
               </div>
 
               {q.explanation && (
-                <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 flex items-start gap-3">
-                  <Info className="h-5 w-5 text-indigo-500 shrink-0 mt-0.5" />
-                  <p className="text-sm text-slate-600 leading-relaxed">
-                    <span className="font-bold text-slate-900">Explanation:</span> {q.explanation}
+                <div className="p-6 bg-slate-900 text-slate-300 rounded-2xl border border-slate-800 flex items-start gap-4 shadow-inner">
+                  <div className="p-2 bg-indigo-500/20 rounded-lg text-indigo-400">
+                    <Info className="h-5 w-5" />
+                  </div>
+                  <p className="text-base leading-relaxed">
+                    <span className="font-bold text-white block mb-1">Concept Reinforcement:</span> {q.explanation}
                   </p>
                 </div>
               )}

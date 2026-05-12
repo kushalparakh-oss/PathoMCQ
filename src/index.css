@@ -6,33 +6,71 @@
   --font-display: "Space Grotesk", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   
-  --color-primary: #2563eb;
-  --color-primary-dark: #1d4ed8;
-  --color-secondary: #f97316;
-  --color-accent: #8b5cf6;
-  --color-midnight: #020617;
+  --color-primary: #4f46e5;
+  --color-primary-dark: #3730a3;
+  --color-secondary: #059669;
+  --color-accent: #e11d48;
+  --color-midnight: #0f172a;
+
+  --animate-spin-slow: spin 8s linear infinite;
 }
 
 @layer base {
   body {
-    @apply font-sans antialiased text-slate-900 bg-[#fafafa];
+    @apply font-sans antialiased text-slate-900 bg-sky-50;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    @apply font-display tracking-tight;
+    @apply font-display tracking-tight text-slate-900;
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply inline-flex items-center justify-center px-6 py-3 border border-transparent text-base font-bold rounded-xl text-white bg-primary hover:bg-primary-dark transition-all shadow-lg shadow-blue-100 active:scale-95;
+    @apply inline-flex items-center justify-center px-6 py-3 border border-transparent text-base font-bold rounded-xl text-white bg-primary hover:bg-primary-dark transition-all shadow-md shadow-indigo-200 active:scale-95 disabled:opacity-50 disabled:pointer-events-none;
   }
   
   .card {
-    @apply bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-2xl hover:shadow-slate-200/60 transition-all duration-500;
+    @apply bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-xl hover:shadow-indigo-500/5 transition-all duration-300;
+  }
+
+  .mcq-question-card {
+    @apply bg-slate-900 text-white rounded-[40px] p-10 shadow-2xl border border-slate-800 relative overflow-hidden;
+  }
+
+  .mcq-option-btn {
+    @apply w-full text-left p-6 rounded-2xl border-2 border-slate-200 bg-white hover:border-primary hover:bg-indigo-50/50 transition-all flex items-center justify-between text-slate-700 font-bold shadow-sm;
   }
 
   .glass-card {
-    @apply bg-white/90 backdrop-blur-lg border border-white/20 shadow-2xl rounded-3xl;
+    @apply bg-white/70 backdrop-blur-xl border border-white/40 shadow-2xl rounded-[32px];
   }
+
+  .shimmer {
+    @apply relative overflow-hidden before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/20 before:to-transparent;
+  }
+
+  @keyframes shimmer {
+    100% {
+      transform: translateX(100%);
+    }
+  }
+}
+
+.report-seal {
+  width: 80px;
+  height: 80px;
+  border: 4px double #4f46e5;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-center: center;
+  text-align: center;
+  font-size: 8px;
+  font-weight: 900;
+  color: #4f46e5;
+  text-transform: uppercase;
+  transform: rotate(-15deg);
+  opacity: 0.6;
+  pointer-events: none;
 }

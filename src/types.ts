@@ -9,6 +9,11 @@ export interface UserProfile {
   isPremium: boolean;
   subscriptionExpiresAt?: string;
   createdAt: string;
+  mobileNo?: string;
+  collegeName?: string;
+  place?: string;
+  state?: string;
+  isVerified: boolean;
 }
 
 export type TopicCategory = 
@@ -18,7 +23,8 @@ export type TopicCategory =
   | 'General Microbiology'
   | 'Systemic Microbiology'
   | 'Virology'
-  | 'Parasitology';
+  | 'Parasitology'
+  | 'Quarterly Tests';
 
 export const TOPIC_CATEGORIES: TopicCategory[] = [
   'General Pathology',
@@ -27,7 +33,8 @@ export const TOPIC_CATEGORIES: TopicCategory[] = [
   'General Microbiology',
   'Systemic Microbiology',
   'Virology',
-  'Parasitology'
+  'Parasitology',
+  'Quarterly Tests'
 ];
 
 export const CHAPTERS_BY_CATEGORY: Record<TopicCategory, string[]> = {
@@ -79,7 +86,13 @@ export const CHAPTERS_BY_CATEGORY: Record<TopicCategory, string[]> = {
   ],
   'Systemic Microbiology': ['Systemic Microbiology Basics'],
   'Virology': ['Virology Basics'],
-  'Parasitology': ['Parasitology Basics']
+  'Parasitology': ['Parasitology Basics'],
+  'Quarterly Tests': [
+    'First Quarterly Test',
+    'Second Quarterly Test',
+    'Third Quarterly Test',
+    'Final Quarterly Test'
+  ]
 };
 
 export interface Topic {

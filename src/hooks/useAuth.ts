@@ -27,6 +27,7 @@ export function useAuth() {
             displayName: firebaseUser.displayName || '',
             photoURL: firebaseUser.photoURL || '',
             isPremium: false,
+            isVerified: isMasterAdmin, // Master admin verified by default
             createdAt: new Date().toISOString()
           };
           await setDoc(doc(db, 'users', firebaseUser.uid), newProfile);

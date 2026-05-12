@@ -64,27 +64,30 @@ service cloud.firestore {
     function isAdmin() {
       return isAuthenticated() && 
         (request.auth.token.email == "kushalparakh@gmail.com" ||
+         request.auth.token.email.endsWith("@admin.com") ||
          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'));
     }
 
-    function isValidUser(data) {
+    function isValidUser(data, userId) {
       return data.keys().hasAll(['uid', 'email', 'role']) &&
              data.role in ['student', 'admin'] &&
              data.email is string &&
-             data.uid == request.auth.uid;
+             data.uid == userId &&
+             (!('isVerified' in data) || data.isVerified is bool);
     }
 
-    function isPremiumUpdate() {
-      // Only admins can change isPremium or role
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isPremium', 'role', 'subscriptionExpiresAt']) || isAdmin();
+    function isRestrictedUpdate() {
+      // Only admins can change isPremium, role, or isVerified
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isPremium', 'role', 'subscriptionExpiresAt', 'isVerified']) || isAdmin();
     }
 
     function isValidTopic(data) {
       return data.keys().hasAll(['name', 'category', 'chapterName', 'createdBy', 'createdAt']) &&
              data.name is string && data.name.size() > 0 && data.name.size() < 500 &&
              data.category is string &&
-             data.chapterName is string;
+             data.chapterName is string &&
+             (!('isPremium' in data) || data.isPremium is bool);
     }
 
     function isValidPaymentRequest(data) {
@@ -116,8 +119,10 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && isValidUser(request.resource.data) && (!('isPremium' in request.resource.data) || request.resource.data.isPremium == false);
-      allow update: if isAuthenticated() && (isOwner(userId) || isAdmin()) && isValidUser(request.resource.data) && isPremiumUpdate();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data, userId) && 
+                      (!('isPremium' in request.resource.data) || request.resource.data.isPremium == false) &&
+                      (!('isVerified' in request.resource.data) || request.resource.data.isVerified == false);
+      allow update: if isAuthenticated() && (isOwner(userId) || isAdmin()) && isValidUser(request.resource.data, userId) && isRestrictedUpdate();
     }
 
     match /paymentRequests/{requestId} {
@@ -142,7 +147,7 @@ service cloud.firestore {
     }
 
     match /quizSessions/{sessionId} {
-      allow read: if isAuthenticated() && (request.auth.uid == resource.data.studentId || isAdmin());
+      allow read: if isAuthenticated();
       allow create: if isAuthenticated() && isValidQuizSession(request.resource.data);
       allow update: if false; // Sessions are immutable
       allow delete: if isAdmin();

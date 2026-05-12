@@ -10,6 +10,11 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isRegistering, setIsRegistering] = useState(false);
+  const [displayName, setDisplayName] = useState('');
+  const [mobileNo, setMobileNo] = useState('');
+  const [collegeName, setCollegeName] = useState('');
+  const [place, setPlace] = useState('');
+  const [state, setState] = useState('');
   const [role, setRole] = useState<'student' | 'admin'>('student');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -28,7 +33,12 @@ export default function Login() {
           uid: user.uid,
           email: user.email,
           role: isMasterAdmin ? 'admin' : 'student',
-          displayName: user.displayName || email.split('@')[0],
+          displayName: displayName || email.split('@')[0],
+          mobileNo,
+          collegeName,
+          place,
+          state,
+          isVerified: isMasterAdmin, // Master admin is already verified
           isPremium: false,
           createdAt: new Date().toISOString()
         });
@@ -36,7 +46,7 @@ export default function Login() {
         const { user } = await signInWithEmailAndPassword(auth, email, password);
         // Master admin can always ensure their role is admin
         if (user.email === 'kushalparakh@gmail.com') {
-          await setDoc(doc(db, 'users', user.uid), { role: 'admin' }, { merge: true });
+          await setDoc(doc(db, 'users', user.uid), { role: 'admin', isVerified: true }, { merge: true });
         }
       }
       navigate('/dashboard');
@@ -134,24 +144,94 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-midnight flex items-center justify-center p-4 relative overflow-hidden">
+    <div className="min-h-screen bg-blue-50 flex items-center justify-center p-4 relative overflow-hidden">
       {/* Decorative Background Elements */}
-      <div className="absolute top-0 right-0 -mt-20 -mr-20 w-96 h-96 bg-primary rounded-full opacity-20 blur-[120px]"></div>
-      <div className="absolute bottom-0 left-0 -mb-20 -ml-20 w-80 h-80 bg-secondary rounded-full opacity-10 blur-[100px]"></div>
+      <div className="absolute top-0 right-0 -mt-20 -mr-20 w-96 h-96 bg-indigo-600 rounded-full opacity-20 blur-[120px]"></div>
+      <div className="absolute bottom-0 left-0 -mb-20 -ml-20 w-80 h-80 bg-emerald-600 rounded-full opacity-10 blur-[100px]"></div>
       
       <div className="max-w-md w-full space-y-8 glass-card p-10 relative z-10 border-white/10 shadow-2xl">
         <div className="text-center">
-          <div className="mx-auto h-20 w-20 bg-midnight rounded-3xl flex items-center justify-center shadow-2xl mb-8 transform -rotate-6">
+          <div className="mx-auto h-20 w-20 bg-indigo-600 rounded-3xl flex items-center justify-center shadow-2xl mb-8 transform -rotate-6">
             <BookOpen className="h-10 w-10 text-white" />
           </div>
-          <h2 className="text-4xl font-bold text-slate-900 tracking-tighter font-display">Patho<span className="text-primary">MCQ</span></h2>
+          <h2 className="text-4xl font-bold text-slate-900 tracking-tighter font-display">Patho<span className="text-indigo-600">MCQ</span></h2>
           <p className="mt-3 text-sm font-bold text-slate-400 uppercase tracking-widest">
-            {isRegistering ? 'Create Student Account' : 'Welcome Back Scholar'}
+            {isRegistering ? 'Enroll in the Academy' : 'Welcome Back Scholar'}
           </p>
         </div>
 
         <form className="mt-10 space-y-6" onSubmit={handleAuth}>
           <div className="space-y-4">
+            {isRegistering && (
+              <>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
+                  <div className="relative">
+                    <UserPlus className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+                    <input
+                      type="text"
+                      required
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      className="block w-full pl-10 pr-3 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-all bg-slate-50/50"
+                      placeholder="John Doe"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">Mobile Number</label>
+                  <div className="relative">
+                    <LogIn className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+                    <input
+                      type="tel"
+                      required
+                      value={mobileNo}
+                      onChange={(e) => setMobileNo(e.target.value)}
+                      className="block w-full pl-10 pr-3 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-all bg-slate-50/50"
+                      placeholder="+91 98765 43210"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">Name of College</label>
+                  <div className="relative">
+                    <BookOpen className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
+                    <input
+                      type="text"
+                      required
+                      value={collegeName}
+                      onChange={(e) => setCollegeName(e.target.value)}
+                      className="block w-full pl-10 pr-3 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-all bg-slate-50/50"
+                      placeholder="Medical College Name"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1">Place</label>
+                    <input
+                      type="text"
+                      required
+                      value={place}
+                      onChange={(e) => setPlace(e.target.value)}
+                      className="block w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-all bg-slate-50/50"
+                      placeholder="City/Town"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1">State</label>
+                    <input
+                      type="text"
+                      required
+                      value={state}
+                      onChange={(e) => setState(e.target.value)}
+                      className="block w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-all bg-slate-50/50"
+                      placeholder="State"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
               <div className="relative">
@@ -209,7 +289,7 @@ export default function Login() {
             type="submit"
             disabled={loading}
             className={cn(
-              "w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-xl text-sm font-bold text-white bg-primary hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all shadow-lg shadow-blue-100",
+              "w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-xl text-base font-bold text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all shadow-lg shadow-indigo-100",
               loading && "opacity-70 cursor-not-allowed"
             )}
           >
@@ -235,10 +315,10 @@ export default function Login() {
         <button
           onClick={handleGoogleSignIn}
           disabled={loading}
-          className="w-full flex justify-center items-center gap-3 py-3 px-4 border border-slate-200 rounded-xl text-sm font-bold text-slate-700 bg-white hover:bg-slate-50 transition-all shadow-sm"
+          className="w-full flex justify-center items-center gap-3 py-3 px-4 border-2 border-slate-100 rounded-xl text-sm font-bold text-slate-700 bg-white hover:bg-slate-50 transition-all shadow-sm group"
         >
-          <Chrome className="h-5 w-5 text-primary" />
-          Google Account
+          <Chrome className="h-5 w-5 text-indigo-600 group-hover:scale-110 transition-transform" />
+          Sign in with Google
         </button>
 
         <div className="text-center mt-6">

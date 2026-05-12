@@ -10,16 +10,17 @@ export interface GeneratedQuestion {
 }
 
 export async function generateMCQs(topic: string, count: number = 5, difficulty: string = 'medium', description: string = ''): Promise<GeneratedQuestion[]> {
-  const prompt = `Generate ${count} high-quality medical multiple choice questions strictly about the topic: "${topic}".
+  const prompt = `Generate ${count} high-quality medical multiple choice questions strictly and ONLY about the specific topic: "${topic}".
 ${description ? `Context/Description: ${description}` : ''}
 Difficulty level: ${difficulty}.
 
 CRITICAL REQUIREMENTS:
-1. Every question MUST be directly relevant to the specified topic.
+1. Every question MUST be directly and explicitly relevant to the specified topic: "${topic}". DO NOT deviate to related topics unless they are essential for understanding "${topic}".
 2. Each question MUST have exactly 4 plausible options.
 3. Provide the correct option index (0-3).
 4. Provide a detailed explanation for why the correct answer is right and why others are wrong.
-5. Ensure medical accuracy and professional terminology.`;
+5. Ensure medical accuracy and use professional terminology.
+6. If the topic is extremely narrow and you cannot generate ${count} unique questions, generate as many as possible (but at least 3).`;
 
   const response = await ai.models.generateContent({
     model: "gemini-3.1-pro-preview",
